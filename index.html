@@ -15,28 +15,12 @@ button{background:var(--olive);color:var(--bg);font-weight:600}
 #res{font-weight:600}#res.near{background:var(--oil);color:#222b17;border-radius:10px;padding:8px}
 </style></head><body><main>
 <h1>نوبة المعصرة</h1>
-<div id="msg">قاعدين نحمّلو…</div>
-<div class="stone"><div>تو في النمرة<div id="now">–</div></div></div>
-<div>آخر نمرة تعطات: <b id="last">–</b></div>
-<section><label for="me">قدّاش نمرتك؟</label><input id="me" type="number" inputmode="numeric" min="1"><p id="res"></p></section>
-<details><summary>لوحة صاحب المعصرة</summary>
-<div id="login">
-<input id="email" type="email" placeholder="الإيميل" dir="ltr">
-<input id="pass" type="password" placeholder="كلمة السر" dir="ltr">
-<button id="in">أدخل</button>
-</div>
-<div id="panel" hidden>
-<button id="next">النمرة اللي بعدها</button>
-<button id="give">أعطي نمرة جديدة</button>
-<button id="back">ارجع بنمرة (غلطة)</button>
-<label>الدقائق لكل نمرة<input id="avg" type="number" min="1"></label>
-<button id="reset">نهار جديد من الصفر</button>
-<button id="out">أخرج</button>
-</div>
-</details>
+<div id="msg">جارٍ التحميل…</div>
+<div class="stone"><div>الدور الحالي<div id="now">–</div></div></div>
+<div>آخر رقم تم توزيعه: <b id="last">–</b></div>
+<section><label for="me">ما هو رقمك؟</label><input id="me" type="number" inputmode="numeric" min="1"><p id="res"></p></section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 firebase.initializeApp({
@@ -46,39 +30,22 @@ firebase.initializeApp({
   appId:"1:342319484533:web:97cf8936c383cc374f723c"
 });
 const $=i=>document.getElementById(i);
-const auth=firebase.auth(),db=firebase.firestore(),ref=db.doc('queue/state');
+const db=firebase.firestore(),ref=db.doc('queue/state');
 const empty={serving:0,last:0,avg:15};
 let s=empty;
+ref.onSnapshot(x=>{s={...empty,...x.data()};$('msg').textContent='';draw()},
+  e=>{$('msg').textContent='تعذّر تحميل الدور ('+e.code+')'});
 try{$('me').value=localStorage.getItem('me')||''}catch(e){}
 function draw(){
   $('now').textContent=s.serving;$('last').textContent=s.last;
-  if(document.activeElement!==$('avg'))$('avg').value=s.avg;
   const me=+$('me').value,r=$('res'),d=me-s.serving;r.className='';
   if(!me)r.textContent='';
-  else if(me>s.last)r.textContent='النمرة هذي مازالت ما تعطاتش.';
-  else if(d<0)r.textContent='دورك فات، كلّم المعصرة.';
-  else if(d===0){r.textContent='دورك توّا!';r.className='near'}
+  else if(me>s.last)r.textContent='لم يتم توزيع هذا الرقم بعد.';
+  else if(d<0)r.textContent='لقد مرّ دورك، يرجى الاتصال بالمعصرة.';
+  else if(d===0){r.textContent='حان دورك الآن!';r.className='near'}
   else{const m=d*s.avg;
-    r.textContent='قدّامك '+d+' نمرة، تقريبا '+Math.floor(m/60)+' ساعة و '+(m%60)+' دقيقة.';
+    r.textContent='المتبقي قبل دورك: '+d+'. الوقت التقريبي: '+Math.floor(m/60)+' ساعة و'+(m%60)+' دقيقة.';
     if(d<=5)r.className='near';}
 }
 $('me').oninput=()=>{try{localStorage.setItem('me',$('me').value)}catch(e){}draw()};
-ref.onSnapshot(x=>{s={...empty,...x.data()};$('msg').textContent='';draw()},
-  e=>{$('msg').textContent='ما نجّمناش نقراو الدور ('+e.code+')'});
-auth.onAuthStateChanged(u=>{$('login').hidden=!!u;$('panel').hidden=!u});
-$('in').onclick=()=>auth.signInWithEmailAndPassword($('email').value.trim(),$('pass').value)
-  .then(()=>{$('pass').value='';$('msg').textContent=''})
-  .catch(e=>{$('msg').textContent='ما دخلتش ('+e.code+')'});
-$('out').onclick=()=>auth.signOut();
-function change(f){
-  db.runTransaction(async t=>{
-    const x=await t.get(ref),c={...empty,...x.data()};
-    t.set(ref,{...c,...f(c)});
-  }).catch(e=>{$('msg').textContent='ما تسجّلش ('+e.code+')'});
-}
-$('next').onclick=()=>change(c=>({serving:Math.min(c.serving+1,c.last)}));
-$('give').onclick=()=>change(c=>({last:c.last+1}));
-$('back').onclick=()=>change(c=>({serving:Math.max(c.serving-1,0)}));
-$('avg').onchange=()=>{const v=+$('avg').value;if(v>0)change(()=>({avg:v}))};
-$('reset').onclick=()=>{if(confirm('متأكّد؟ الأرقام الكل ترجع صفر.'))change(()=>({serving:0,last:0}))};
 </script></body></html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إدارة المعصرة</title>
+<style>
+:root{--bg:#eef0e4;--card:#fff;--ink:#222b17;--olive:#4d6128;--oil:#d9a514;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#171c10;--card:#232a19;--ink:#eef0e0;--olive:#a9c065;--oil:#e8b82e;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 system-ui,sans-serif}
+main{max-width:26rem;margin:auto;padding:20px;text-align:center}h1{margin:0;color:var(--olive)}
+.stone{width:220px;height:220px;margin:16px auto;border-radius:50%;border:18px solid var(--olive);background:var(--card);display:grid;place-content:center}
+#now{font-size:76px;font-weight:700;line-height:1.1}
+section,details{background:var(--card);border-radius:14px;padding:16px;margin-top:14px}
+input,button{font:inherit;border-radius:10px;padding:10px;border:2px solid var(--olive);width:100%;margin-top:8px;background:var(--card);color:var(--ink)}
+button{background:var(--olive);color:var(--bg);font-weight:600}
+#res{font-weight:600}#res.near{background:var(--oil);color:#222b17;border-radius:10px;padding:8px}
+</style></head><body><main>
+<h1>إدارة المعصرة</h1>
+<div id="msg">جارٍ التحميل…</div>
+<div class="stone"><div>الدور الحالي<div id="now">–</div></div></div>
+<div>آخر رقم تم توزيعه: <b id="last">–</b></div>
+<section id="login">
+<input id="email" type="email" placeholder="البريد الإلكتروني">
+<input id="pass" type="password" placeholder="كلمة المرور">
+<button id="in">تسجيل الدخول</button>
+</section>
+<section id="panel" hidden>
+<button id="next">الانتقال إلى الرقم التالي</button>
+<button id="give">إصدار رقم جديد</button>
+<button id="back">الرجوع إلى الرقم السابق</button>
+<label>عدد الدقائق لكل دور<input id="avg" type="number" min="1"></label>
+<button id="reset">بدء يوم جديد</button>
+<button id="out">تسجيل الخروج</button>
+</section>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+  apiKey:"AIzaSyBjfJE8PHJIjS6xZ-nN-45j2Rkr-44nVI4",
+  authDomain:"nouba-maasra.firebaseapp.com",
+  projectId:"nouba-maasra",
+  appId:"1:342319484533:web:97cf8936c383cc374f723c"
+});
+const $=i=>document.getElementById(i);
+const db=firebase.firestore(),ref=db.doc('queue/state');
+const empty={serving:0,last:0,avg:15};
+let s=empty;
+ref.onSnapshot(x=>{s={...empty,...x.data()};$('msg').textContent='';draw()},
+  e=>{$('msg').textContent='تعذّر تحميل الدور ('+e.code+')'});
+const auth=firebase.auth();
+function draw(){
+  $('now').textContent=s.serving;$('last').textContent=s.last;
+  if(document.activeElement!==$('avg'))$('avg').value=s.avg;
+}
+auth.onAuthStateChanged(u=>{$('login').hidden=!!u;$('panel').hidden=!u});
+$('in').onclick=()=>auth.signInWithEmailAndPassword($('email').value.trim(),$('pass').value)
+  .then(()=>{$('pass').value='';$('msg').textContent=''})
+  .catch(e=>{$('msg').textContent='تعذّر تسجيل الدخول ('+e.code+')'});
+$('out').onclick=()=>auth.signOut();
+function change(f){
+  db.runTransaction(async t=>{
+    const x=await t.get(ref),c={...empty,...x.data()};
+    t.set(ref,{...c,...f(c)});
+  }).catch(e=>{$('msg').textContent='تعذّر الحفظ ('+e.code+')'});
+}
+$('next').onclick=()=>change(c=>({serving:Math.min(c.serving+1,c.last)}));
+$('give').onclick=()=>change(c=>({last:c.last+1}));
+$('back').onclick=()=>change(c=>({serving:Math.max(c.serving-1,0)}));
+$('avg').onchange=()=>{const v=+$('avg').value;if(v>0)change(()=>({avg:v}))};
+$('reset').onclick=()=>{if(confirm('هل أنت متأكد؟ ستعود جميع الأرقام إلى الصفر.'))change(()=>({serving:0,last:0}))};
+</script></body></html>
